@@ -97,7 +97,8 @@ action sur un autre dépôt, sur les réglages GitHub ou sur Supabase.
 ## État actuel
 
 - En ligne sur GitHub Pages depuis le 22/11/2026 (dépôt créé et publié ce jour-là).
-- Données de Lorine pas encore récupérées de l'ancien site Netlify (`GUIDE-GITHUB.md`, parties 1 et 2).
+- Données de Lorine pas encore récupérées de l'ancien site Netlify (`GUIDE-GITHUB.md`, parties 1 et 2),
+  dont un dossier en cours.
 
 ## Journal
 
@@ -106,6 +107,11 @@ action sur un autre dépôt, sur les réglages GitHub ou sur Supabase.
   `/fin-de-session`).
 - 08/12/2026 : guide pour que Lorine travaille depuis son ordinateur (compte GitHub collaboratrice,
   son abonnement Claude) ; `git pull --rebase` avant chaque modification.
+- 08/12/2026 (session Claude de Lorine) : accès au dépôt depuis le compte GitHub de Lorine
+  (collaboratrice). Son dossier en cours est encore dans son navigateur, sur l'ancien site Netlify :
+  à récupérer avec `outils/sauvegarde-ancien-site.js` puis « Importer » (`GUIDE-GITHUB.md`,
+  parties 1 et 2). L'accès Netlify n'aide pas : les dossiers sont dans le navigateur, pas sur Netlify.
+  Dépôt public : n'y écrire aucun nom de client ni donnée personnelle.
 
 ## À prévoir
 
