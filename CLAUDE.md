@@ -75,6 +75,9 @@ vide en statique) : ne pas introduire de chemins absolus (`/logo.png`, `fetch('/
 
 **Publication automatique (règle de travail demandée par Benoît)** : pour chaque changement demandé,
 le faire de bout en bout sans redemander la permission de publier :
+0. `git pull --rebase` avant toute modification : Benoît et Lorine travaillent chacun depuis leur
+   ordinateur (Lorine est collaboratrice du dépôt, `GUIDE-GITHUB.md` partie 4) ; en cas de conflit,
+   s'arrêter et expliquer ;
 1. modifier le code ;
 2. `npm run typecheck` puis `npm run build:static` : tout doit passer (sinon corriger, ne pas publier) ;
 3. vérifier le parcours concerné dans le navigateur quand c'est visible à l'écran ;
@@ -101,6 +104,8 @@ action sur un autre dépôt, sur les réglages GitHub ou sur Supabase.
 - 22/11/2026 : import initial, dépôt `n5gjzt44ms-boop/atelier-existant-studio`, GitHub Pages activé.
 - 23/11/2026 : `GUIDE-GITHUB.md` mis à jour, publication automatique, `.claude/` (réglages, aperçu,
   `/fin-de-session`).
+- 08/12/2026 : guide pour que Lorine travaille depuis son ordinateur (compte GitHub collaboratrice,
+  son abonnement Claude) ; `git pull --rebase` avant chaque modification.
 
 ## À prévoir
 

@@ -55,7 +55,49 @@ code publié, seuls le logiciel et les textes de la bibliothèque sont visibles.
   reste à faire) pour que la séance suivante reparte du bon endroit.
 - Claude Code ne touche qu'à ce dépôt : jamais aux autres projets GitHub de Benoît.
 
-## 4. (Facultatif) Enregistrer en ligne avec Supabase
+## 4. Lorine : faire évoluer le logiciel depuis son ordinateur (son abonnement Claude)
+
+À faire une seule fois. Compter environ 30 minutes.
+
+**1. Créer son compte GitHub (Lorine)**
+- Sur github.com → **Sign up**, avec son adresse e-mail. C'est gratuit.
+- Donner son **nom d'utilisateur GitHub** à Benoît.
+
+**2. Lui ouvrir l'accès au dépôt (Benoît)**
+- Sur github.com, ouvrir le dépôt `n5gjzt44ms-boop/atelier-existant-studio` → **Settings** →
+  **Collaborators** → **Add people** → saisir le nom d'utilisateur de Lorine.
+- Cela lui donne accès à **ce dépôt seulement**, pas aux autres projets de Benoît.
+
+**3. Accepter l'invitation (Lorine)**
+- Elle reçoit un e-mail de GitHub : cliquer **Accept invitation** (ou aller sur github.com, la
+  cloche des notifications).
+
+**4. Installer les outils (Lorine)** — tous gratuits, boutons « Suivant » par défaut :
+- **Node.js**, version « LTS » : nodejs.org
+- **Git** : git-scm.com
+- **GitHub CLI** : cli.github.com
+- L'application **Claude** (claude.ai/download), connectée avec **son** compte Claude.
+
+**5. Récupérer le Studio (Lorine)**
+- Dans l'application Claude, onglet **Code**, ouvrir le dossier **Documents**.
+- Écrire à Claude :
+  > Connecte-moi à GitHub avec mon compte (gh auth login), puis récupère le dépôt
+  > https://github.com/n5gjzt44ms-boop/atelier-existant-studio dans
+  > Documents\atelier-existant-studio, règle git avec mon nom pour ce dépôt seulement, et lance
+  > npm install. Ensuite, ouvre ce dossier.
+- Une page GitHub s'ouvre dans le navigateur : se connecter avec **son** compte GitHub et valider.
+
+**6. Ensuite, à chaque fois**
+- Ouvrir Claude Code sur `Documents\atelier-existant-studio` et demander le changement voulu.
+- Claude récupère d'abord les dernières modifications (celles de Benoît comprises), fait le
+  changement, vérifie, puis publie. Le site se met à jour en 2 à 3 minutes.
+- Benoît et Lorine peuvent tous les deux modifier. Pour éviter les conflits : **pas en même temps
+  sur la même chose**. En cas de doute, se prévenir.
+
+La conversation de Benoît n'est pas nécessaire : tout le contexte du projet est dans `CLAUDE.md`,
+que Claude lit au début de chaque séance.
+
+## 5. (Facultatif) Enregistrer en ligne avec Supabase
 
 Utile pour retrouver les dossiers sur plusieurs appareils et ne plus dépendre du navigateur.
 Suivre `GUIDE-SUPABASE.md`, avec un compte Supabase de Lorine uniquement (**jamais** l'organisation
