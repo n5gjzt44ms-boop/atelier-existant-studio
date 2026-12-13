@@ -10,6 +10,7 @@ import { estAncienLot, metiersDe, ressemblance, sansAccent } from './catalogue';
 import { DEFAULT_PHASE, PRIORITY } from './constants';
 import { lotsDe } from './factory';
 import { retirerTrous } from './trous';
+import { proposer, variantesDe, type ChampBarrable } from './barrer';
 
 /* ───────────── Numérotation ───────────── */
 /** Ordre de lecture : P3 (à moyen terme) d'abord, P1 (urgent) en dernier, pour ne pas inquiéter d'emblée. */
@@ -69,23 +70,20 @@ export function completerFiche(d: Desordre, lib: { desordres: DesordreTemplate[]
   const t = m.t;
   const champs: string[] = [];
   let f: Desordre = { ...d };
-  const prendre = (k: 'constat' | 'analyse' | 'investigations' | 'preconisation', v: string, nom: string) => {
-    const w = retirerTrous(v);
-    if (vide(f[k]) && !vide(w)) { f = { ...f, [k]: k === 'analyse' ? sansMentionVerif(w) : w }; champs.push(nom); }
-  };
-  prendre('constat', t.constat, 'constat');
+  // « Tout est proposé, on barre » : les champs vides reçoivent toutes les variantes du désordre type
+  const aRemplir: (ChampBarrable | 'solutions')[] = [];
+  const noms: Record<string, string> = { constat: 'constat', analyse: 'analyse', investigations: 'investigations', preconisation: 'préconisation', solutions: 'solutions' };
+  const si = (k: ChampBarrable, source: string) => { if (vide(f[k]) && variantesDe(source).length) aRemplir.push(k); };
+  si('constat', t.constat);
   if (mode !== 'avis') {
-    prendre('analyse', t.analyse, 'analyse');
+    si('analyse', t.analyse);
     // Les investigations sont facultatives : reprises seulement pour une fiche à rédiger entièrement ou une hypothèse à vérifier
-    if (vide(d.constat) || d.aVerifier) prendre('investigations', t.investigations, 'investigations');
-    const precos = lib.preconisations.filter((p) => p.pour?.includes(t.type));
-    if (mode === 'diagnostic') {
-      if (!(f.solutions ?? []).length && vide(f.preconisation)) {
-        const sol = precos.length ? precos.slice(0, 3).map((p) => ({ id: Math.random().toString(36).slice(2, 10), titre: p.titre, texte: p.texte })) : t.preconisation ? [{ id: Math.random().toString(36).slice(2, 10), titre: 'Solution proposée', texte: t.preconisation }] : [];
-        if (sol.length) { f = { ...f, solutions: sol }; champs.push('solutions'); }
-      }
-    } else prendre('preconisation', t.preconisation || precos[0]?.texte || '', 'préconisation');
+    if (vide(d.constat) || d.aVerifier) si('investigations', t.investigations);
+    const precos = lib.preconisations.filter((p) => p.pour?.some((x) => x === t.type || (t.alias ?? []).includes(x)));
+    if (mode === 'diagnostic') { if (!(f.solutions ?? []).length && vide(f.preconisation) && (precos.length || t.preconisation)) aRemplir.push('solutions'); }
+    else if (vide(f.preconisation) && (precos.length || t.preconisation.trim())) aRemplir.push('preconisation');
   }
+  if (aRemplir.length) { f = proposer(f, t, lib.preconisations, mode ?? 'conseil', aRemplir); champs.push(...aRemplir.map((k) => noms[k])); }
   if (vide(f.element) && t.element) { f = { ...f, element: t.element }; champs.push('élément'); }
   if (!lotsDe(f).length && lotsDe(t).length) { f = { ...f, lots: lotsDe(t), lot: lotsDe(t)[0] }; champs.push('corps d’état'); }
   if (!f.famille || f.famille === 'À catégoriser') f = { ...f, famille: t.famille };

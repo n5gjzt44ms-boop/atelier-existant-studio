@@ -26,7 +26,7 @@ const grid2 = 'grid gap-4 sm:grid-cols-2';
 const today = () => new Date().toISOString().slice(0, 10);
 
 /* ───────────── 1. Projet ───────────── */
-export interface Affaire { missions: Dossier[]; onOpen: (id: string) => void; onNew: (type: Dossier['type'], reprendre: boolean) => void }
+export interface Affaire { missions: Dossier[]; onOpen: (id: string) => void; onNew: (type: Dossier['type'], reprendre: boolean) => void; onCopie?: (d: Dossier) => void }
 
 export function StepProjet({ dossier, update, affaire }: StepProps & { affaire?: Affaire }) {
   const m = dossier.meta;
@@ -650,6 +650,27 @@ export function StepSynthese({ dossier, update, onOpenDesordre }: StepProps & { 
         <PhraseField phraseKey="bilan" label={dossier.type === 'diagnostic' ? 'Bilan structurel' : dossier.type === 'avis' ? 'Notre avis général' : 'Avis général'} value={dossier.conclusion.bilan} onChange={(v) => update({ ...dossier, conclusion: { ...dossier.conclusion, bilan: v } })} />
         <PhraseField phraseKey="conclusion" label="Conclusion et orientation" value={dossier.conclusion.conclusion} onChange={(v) => update({ ...dossier, conclusion: { ...dossier.conclusion, conclusion: v } })} />
       </div>
+
+      {dossier.type !== 'accompagnement' && dossier.type !== 'avis' && (
+        <div className="card p-5">
+          <p className="mb-1 font-serif text-xl font-semibold text-foret">Liste des désordres dans le rapport</p>
+          <p className="mb-3 text-[13px] text-charbon/60">Pour un rapport plus court, la liste des désordres n’apparaît qu’une seule fois.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['tableau', 'Tableau récapitulatif', 'Après les préconisations, avec les corps de métier et les priorités (conseillé).'],
+              ['liste', 'Liste en tête des fiches', 'Juste avant les fiches désordres ; le tableau récapitulatif est alors retiré.'],
+            ] as const).map(([v, titre, texte]) => {
+              const actif = (dossier.rapport?.listeDesordres ?? 'tableau') === v;
+              return (
+                <label key={v} className={`flex cursor-pointer items-start gap-2 rounded-md border p-2.5 text-[13px] ${actif ? 'border-sauge bg-sauge-50' : 'border-pierre-100'}`}>
+                  <input type="radio" name="liste-desordres" checked={actif} onChange={() => update({ ...dossier, rapport: { ...dossier.rapport, listeDesordres: v } })} className="mt-0.5" />
+                  <span><b>{titre}</b><br /><span className="text-charbon/60">{texte}</span></span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <GuidesChoix dossier={dossier} update={update} />
     </div>

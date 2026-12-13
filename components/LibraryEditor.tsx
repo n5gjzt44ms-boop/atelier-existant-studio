@@ -13,6 +13,8 @@ import type { Priority } from '@/lib/types';
 import { nouveauType, useLibrary } from './LibraryProvider';
 import { suggererRangements, type Rangement } from '@/lib/classement';
 import { Field, Input, LotsChips, Select, TextArea } from './ui';
+import { corrigerBibliotheque } from '@/lib/fautes';
+import { idbSet } from '@/lib/idb';
 
 type Section = 'desordres' | 'prix' | 'preconisations' | 'guides' | PhraseKey;
 type Sort = 'manuel' | 'alpha' | 'usage';
@@ -99,6 +101,7 @@ export default function LibraryEditor({ onClose, initial, groupe, embedded }: { 
         </nav>
 
         <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <OutilsBiblio />
           <AjoutRapide onVoir={(sec, f) => { setSection(sec); setFamille0((x) => ({ v: f, n: x.n + 1 })); }} />
           {(aCat.d > 0 || aCat.p > 0) && (
             <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-terre/40 bg-terre-50 px-3 py-2 text-[13px]">
@@ -120,6 +123,55 @@ export default function LibraryEditor({ onClose, initial, groupe, embedded }: { 
           )}
         </main>
       </div>
+    </div>
+  );
+}
+
+/* ───────────── Outils : export de la bibliothèque seule, correction des fautes récurrentes ───────────── */
+function OutilsBiblio() {
+  const { lib, setLib } = useLibrary();
+  const [apercu, setApercu] = useState<ReturnType<typeof corrigerBibliotheque> | null>(null);
+  const [avant, setAvant] = useState<typeof lib | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  /** Petit fichier sans photos ni dossiers ni contacts : textes types, désordres, préconisations, prix. */
+  const exporter = () => {
+    const { contacts, agenda, taches, pistes, realisations, developpement, rappelsFaits, employes, ...textes } = lib;
+    void contacts; void agenda; void taches; void pistes; void realisations; void developpement; void rappelsFaits; void employes;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'atelier-existant-bibliotheque', exporteLe: new Date().toISOString(), bibliotheque: textes }, null, 1)], { type: 'application/json' }));
+    a.download = `atelier-bibliotheque-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const appliquer = async () => {
+    if (!apercu) return;
+    try { await idbSet('atelier-existant:bibliotheque:avant-corrections', lib); } catch { /* la copie reste aussi en mémoire */ }
+    setAvant(lib);
+    setLib(apercu.lib);
+    setMsg(`✓ ${apercu.changements.length} correction${apercu.changements.length > 1 ? 's' : ''} appliquée${apercu.changements.length > 1 ? 's' : ''}. Une copie de l’ancienne bibliothèque est gardée.`);
+    setApercu(null);
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
+      <button type="button" className="btn-ghost min-h-[34px] text-[13px]" onClick={exporter} title="Fichier léger (sans photos, dossiers ni contacts) : à envoyer à Claude pour intégrer vos propres désordres">Exporter ma bibliothèque seule</button>
+      <button type="button" className="btn-ghost min-h-[34px] text-[13px]" onClick={() => { const r = corrigerBibliotheque(lib); setApercu(r); setMsg(r.changements.length ? null : '✓ Aucune faute récurrente trouvée dans la bibliothèque.'); }}>Corriger les fautes récurrentes</button>
+      {avant && <button type="button" className="btn-quiet min-h-[34px] text-[13px] text-terre" onClick={() => { setLib(avant); setAvant(null); setMsg('Corrections annulées : la bibliothèque est revenue à son état précédent.'); }}>Annuler les corrections</button>}
+      {msg && <span className="text-foret">{msg}</span>}
+      {apercu && apercu.changements.length > 0 && (
+        <div className="w-full rounded-md border border-sauge/50 bg-sauge-50 p-3">
+          <p className="mb-2 font-medium text-foret">{apercu.changements.length} correction{apercu.changements.length > 1 ? 's' : ''} proposée{apercu.changements.length > 1 ? 's' : ''} :</p>
+          <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+            {apercu.changements.map((c, i) => {
+              const diff = c.avant.length > 160 ? (() => { let j = 0; while (j < c.avant.length && c.avant[j] === c.apres[j]) j++; const d0 = Math.max(0, j - 50); return { av: `…${c.avant.slice(d0, j + 70)}…`, ap: `…${c.apres.slice(d0, j + 70)}…` }; })() : { av: c.avant, ap: c.apres };
+              return <li key={i}><span className="text-charbon/55">{c.ou} : </span><span className="line-through decoration-terre/60">{diff.av}</span> → <span className="text-foret">{diff.ap}</span></li>;
+            })}
+          </ul>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn-primary min-h-[34px] text-[13px]" onClick={appliquer}>Appliquer les corrections</button>
+            <button type="button" className="btn-quiet min-h-[34px] text-[13px]" onClick={() => setApercu(null)}>Annuler</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

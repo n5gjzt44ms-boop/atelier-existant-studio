@@ -77,6 +77,12 @@ const PLAN: Record<Dossier['type'], SectionKey[]> = {
   accompagnement: ['objet', 'lieu', 'synthese', 'consultation', 'comparatif', 'planning', 'guides', 'limites'],
 };
 
+/** Une seule liste des désordres dans le rapport : le tableau récapitulatif (par défaut) ou la liste en tête des fiches. */
+export const listeUnique = (d: Dossier): 'tableau' | 'liste' => d.rapport?.listeDesordres ?? 'tableau';
+/** Parties masquées quand elles sont vides (seulement le texte d'invite, ou une seule ligne sans contenu). */
+const exterieurRempli = (d: Dossier) => !!(d.contexte.abords.trim() || d.contexte.geotechnique.trim() || d.zones.some((z) => z.observations.trim().length > 25 || (z.observations.trim() && d.zones.filter((x) => x.observations.trim()).length > 1)));
+const contexteRempli = (d: Dossier) => !!(d.contexte.datation || d.contexte.typologie || d.contexte.systemeConstructif || d.contexte.materiaux || d.contexte.historique || d.contexte.geotechnique || d.contexte.abords || d.meta.bien.adresse);
+
 const titleOf = (k: SectionKey, d: Dossier) => (k === 'lieu' && d.type === 'avis' ? 'Le bâtiment en bref' : k === 'syntheseRedigee' && d.type === 'diagnostic' ? 'Synthèse : l’essentiel et par où commencer' : TITLES[k]);
 
 export default function ReportPreview({ dossier }: { dossier: Dossier }) {
@@ -96,7 +102,9 @@ export default function ReportPreview({ dossier }: { dossier: Dossier }) {
     if (s === 'investigations') return dossier.desordres.some((d) => d.investigations.trim());
     if (s === 'reportage') return reportage(dossier).some((g) => g.photos.length);
     if (s === 'mesures') return dossier.mesures.length > 0;
-    if (s === 'synthese') return dossier.desordres.length > 0;
+    if (s === 'synthese') return dossier.desordres.length > 0 && !(listeUnique(dossier) === 'liste' && dossier.type !== 'accompagnement');
+    if (s === 'exterieur') return exterieurRempli(dossier);
+    if (s === 'contexte') return contexteRempli(dossier);
     if (s === 'fiches') return dossier.type !== 'accompagnement' || dossier.desordres.length > 0;
     return true;
   });
@@ -463,14 +471,10 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
       return (
         <>
           <P>
-            <p>{desordres.length} désordre{desordres.length > 1 ? 's' : ''} relevé{desordres.length > 1 ? 's' : ''}, présenté{desordres.length > 1 ? 's' : ''} zone par zone, du moins urgent au plus urgent. Chaque fiche présente le constat et l’analyse ; les préconisations sont regroupées {nPrecos > 0 ? `dans la partie ${nPrecos}` : 'plus loin'}, avec les zones où elles s’appliquent.</p>
-            <MiniIndex desordres={desordres} zoneName={zoneName} />
+            <p>{desordres.length} désordre{desordres.length > 1 ? 's' : ''} relevé{desordres.length > 1 ? 's' : ''}, présenté{desordres.length > 1 ? 's' : ''} zone par zone, du moins urgent au plus urgent. Chaque fiche présente le constat et l’analyse ; les préconisations sont regroupées {nPrecos > 0 ? `dans la partie ${nPrecos}` : 'plus loin'}, avec les zones où elles s’appliquent.{listeUnique(dossier) === 'tableau' && num('synthese') > 0 ? ` La liste complète des désordres figure dans le tableau récapitulatif (partie ${num('synthese')}).` : ''}</p>
+            {(listeUnique(dossier) === 'liste' || num('synthese') <= 0) && <MiniIndex desordres={desordres} zoneName={zoneName} />}
+            <FichesFlux desordres={desordres} zoneName={zoneName} mode={modeFiche} />
           </P>
-          {desordres.map((d) => (
-            <Page key={d.id} dossier={dossier} section={`Fiche ${d.numero}`} anchor={d.id}>
-              <FicheReport d={d} zone={zoneName(d.zoneCode)} mode={modeFiche} />
-            </Page>
-          ))}
         </>
       );
 
@@ -489,10 +493,8 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
                 </div>
               );
             })}
+            <FichesFlux desordres={desordres} zoneName={zoneName} mode={modeFiche} />
           </P>
-          {desordres.map((d) => (
-            <Page key={d.id} dossier={dossier} section={`Fiche ${d.numero}`} anchor={d.id}><FicheReport d={d} zone={zoneName(d.zoneCode)} mode={modeFiche} /></Page>
-          ))}
         </>
       );
 
@@ -502,7 +504,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
           <table>
             <thead><tr><th>Numéro</th><th>Désordre</th><th>Cause probable</th><th>Confiance</th></tr></thead>
             <tbody>{desordres.map((d) => (
-              <tr key={d.id} className="keep" data-desordre={d.id}><td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{d.numero}</td><td>{d.type}<br /><span style={{ color: '#68725E' }}>{d.zoneCode}</span></td><td><Analyse d={d} /></td><td>{CONFIDENCE_LABEL[d.confiance]}</td></tr>
+              <tr key={d.id} className="keep" data-desordre={d.id}><td style={{ fontWeight: 600, whiteSpace: 'nowrap', width: '18mm' }}>{d.numero}</td><td>{d.type}<br /><span style={{ color: '#68725E' }}>{d.zoneCode}</span></td><td><Analyse d={d} /></td><td>{CONFIDENCE_LABEL[d.confiance]}</td></tr>
             ))}</tbody>
           </table>
         </P>
@@ -530,7 +532,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
           {p1.length > 0 && (
             <>
               <h3>Désordres classés P1</h3>
-              <table><tbody>{p1.map((d) => <tr key={d.id}><td style={{ width: '16mm', fontWeight: 600 }}>{d.numero}</td><td>{precoOf(d) || d.type}</td></tr>)}</tbody></table>
+              <table><tbody>{p1.map((d) => <tr key={d.id}><td style={{ width: '18mm', fontWeight: 600, whiteSpace: 'nowrap' }}>{d.numero}</td><td>{precoOf(d) || d.type}</td></tr>)}</tbody></table>
             </>
           )}
         </P>
@@ -543,7 +545,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
           <table>
             <thead><tr><th>Numéro</th><th>Investigation recommandée</th></tr></thead>
             <tbody>{desordres.filter((d) => d.investigations.trim()).map((d) => (
-              <tr key={d.id}><td style={{ width: '16mm', fontWeight: 600 }}>{d.numero}</td><td>{d.investigations}</td></tr>
+              <tr key={d.id}><td style={{ width: '18mm', fontWeight: 600, whiteSpace: 'nowrap' }}>{d.numero}</td><td>{d.investigations}</td></tr>
             ))}</tbody>
           </table>
           <p style={{ fontSize: '8pt', color: '#68725E', marginTop: '4mm' }}>Aucune conclusion définitive ne peut être tirée sur ces points avant réalisation des investigations.</p>
@@ -560,7 +562,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
             <table>
               <thead><tr><th>Numéro</th><th>Localisation</th><th>Désordre</th><th>Lot</th><th>Priorité</th></tr></thead>
               <tbody>{desordres.map((d) => (
-                <tr key={d.id} className="keep"><td style={{ fontWeight: 600 }}>{d.numero}</td><td>{d.zoneCode} {zoneName(d.zoneCode)}</td><td>{d.type}</td><td>{lotsDe(d).join(', ') || '—'}</td><td><Prio p={d.priorite} /></td></tr>
+                <tr key={d.id} className="keep"><td style={{ fontWeight: 600, whiteSpace: 'nowrap', width: '18mm' }}>{d.numero}</td><td>{d.zoneCode} {zoneName(d.zoneCode)}</td><td>{d.type}</td><td>{lotsDe(d).join(', ') || '—'}</td><td><Prio p={d.priorite} /></td></tr>
               ))}</tbody>
             </table>
           </P>
@@ -581,7 +583,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
               const ph = d.photoEnsemble ?? d.photoDetail;
               return (
                 <tr key={d.id} className="keep" data-desordre={d.id}>
-                  <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{d.numero}</td>
+                  <td style={{ fontWeight: 600, whiteSpace: 'nowrap', width: '18mm' }}>{d.numero}</td>
                   <td style={{ width: '24mm' }}>{ph
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={ph.src} alt="" style={{ width: '22mm', height: '16mm', objectFit: 'cover', borderRadius: '0.8mm' }} /> : null}</td>
@@ -646,7 +648,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
                   {g.desordres.map((d) => (
                     <tr key={d.id}>
                       <td style={{ fontWeight: 600 }}>{d.zoneCode} <span style={{ fontWeight: 400 }}>{zoneName(d.zoneCode)}</span></td>
-                      <td>{d.numero} — {d.type}</td>
+                      <td><b style={{ whiteSpace: 'nowrap' }}>{d.numero}</b> — {d.type}</td>
                       <td><Prio p={d.priorite} /></td>
                       {dossier.type !== 'diagnostic' && <>
                         <td className="num">{d.chiffrage.quantite != null ? `${d.chiffrage.quantite.toLocaleString('fr-FR')} ${d.chiffrage.unite}` : d.chiffrage.unite || '—'}</td>
@@ -827,7 +829,7 @@ function Section({ k, dossier, desordres, num, ent, guides, precos }: Ctx & { k:
             return (
               <div key={p} className="keep">
                 <h3>{label}</h3>
-                <table><tbody>{list.map((d) => <tr key={d.id}><td style={{ width: '16mm', fontWeight: 600 }}>{d.numero}</td><td>{precoOf(d) || '—'}</td></tr>)}</tbody></table>
+                <table><tbody>{list.map((d) => <tr key={d.id}><td style={{ width: '18mm', fontWeight: 600, whiteSpace: 'nowrap' }}>{d.numero}</td><td>{precoOf(d) || '—'}</td></tr>)}</tbody></table>
               </div>
             );
           })}
@@ -901,7 +903,7 @@ function MiniIndex({ desordres, zoneName }: { desordres: Desordre[]; zoneName: (
     <table>
       <thead><tr><th>Numéro</th><th>Localisation</th><th>Type</th><th>Priorité</th></tr></thead>
       <tbody>{desordres.map((d) => (
-        <tr key={d.id} data-desordre={d.id}><td style={{ fontWeight: 600 }}>{d.numero}</td><td>{d.zoneCode} {zoneName(d.zoneCode)}</td><td>{d.type}</td><td><Prio p={d.priorite} /></td></tr>
+        <tr key={d.id} data-desordre={d.id}><td style={{ fontWeight: 600, whiteSpace: 'nowrap', width: '18mm' }}>{d.numero}</td><td>{d.zoneCode} {zoneName(d.zoneCode)}</td><td>{d.type}</td><td><Prio p={d.priorite} /></td></tr>
       ))}</tbody>
     </table>
   );
@@ -916,6 +918,22 @@ function Analyse({ d }: { d: Desordre }) {
       {t && <Para text={t} />}
       <p style={{ color: '#68725E' }}>{phraseVerif(d)}</p>
     </div>
+  );
+}
+
+/**
+ * Fiches à la suite les unes des autres (mise en page compacte) : deux fiches courtes partagent une page
+ * au lieu d'une page à moitié blanche par fiche. L'en-tête et les photos d'une fiche restent ensemble.
+ */
+function FichesFlux({ desordres, zoneName, mode }: { desordres: Desordre[]; zoneName: (c: string) => string; mode: 'conseil' | 'diagnostic' }) {
+  return (
+    <>
+      {desordres.map((d, i) => (
+        <div key={d.id} data-anchor={d.id} className="fiche-flux" style={{ marginTop: i ? "9mm" : "6mm" }}>
+          <FicheReport d={d} zone={zoneName(d.zoneCode)} mode={mode} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -935,16 +953,17 @@ export function FicheReport({ d, zone }: { d: Desordre; zone: string; mode?: 'co
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '4mm', borderBottom: '0.5pt solid #334B3D', paddingBottom: '3mm', marginBottom: '4mm' }}>
-        <div>
-          <div className="eyebrow">Désordre · {d.zoneCode} {zone}</div>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22pt', fontWeight: 600, color: '#334B3D', lineHeight: 1.05 }}>{d.numero} — {d.type}</div>
-          <div style={{ fontSize: '8.5pt', color: '#68725E' }}>Élément : {d.element}</div>
+      <div className="keep fiche-tete">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '4mm', borderBottom: '0.5pt solid #334B3D', paddingBottom: '2.5mm', marginBottom: '3.5mm' }}>
+          <div>
+            <div className="eyebrow">Désordre · {d.zoneCode} {zone}</div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '18pt', fontWeight: 600, color: '#334B3D', lineHeight: 1.05 }}><span style={{ whiteSpace: 'nowrap' }}>{d.numero}</span> — {d.type}</div>
+            <div style={{ fontSize: '8.5pt', color: '#68725E' }}>Élément : {d.element}</div>
+          </div>
+          <Prio p={d.priorite} />
         </div>
-        <Prio p={d.priorite} />
+        <PhotosFiche d={d} />
       </div>
-
-      <PhotosFiche d={d} />
       {block('Constat', 'ce qui a été observé', d.constat, 'constat')}
       {block('Analyse', `niveau de confiance ${CONFIDENCE_LABEL[d.confiance].toLowerCase()}`, sansMentionVerif(d.analyse) || (d.aVerifier ? ' ' : ''), 'analyse', <Analyse d={d} />)}
       {block('Investigations', 'à réaliser avant travaux', d.investigations, 'investigations')}
@@ -993,12 +1012,12 @@ function PhotosFiche({ d }: { d: Desordre }) {
   const photos = [d.photoEnsemble, d.photoDetail, ...(d.autresPhotos ?? [])].filter(Boolean) as Photo[];
   if (!photos.length) return null;
   const label = (i: number) => (i === 0 ? 'Photo 1 — Vue d’ensemble' : i === 1 ? 'Photo 2 — Détail' : `Photo ${i + 1}`);
-  const large = photos.length % 2 === 1;
+  // Mise en page compacte : trois photos par ligne
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4mm', marginBottom: '4mm' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm', marginBottom: '3mm' }}>
       {photos.map((p, i) => (
-        <div key={p.id ?? i} style={{ gridColumn: large && i === 0 ? '1 / -1' : undefined, breakInside: 'avoid' }}>
-          <Pic photo={p} label={label(i)} ratio={large && i === 0 ? (photos.length === 1 ? '16 / 10' : '16 / 8') : '4 / 3'} />
+        <div key={p.id ?? i} style={{ breakInside: 'avoid' }}>
+          <Pic photo={p} label={label(i)} ratio="4 / 3" />
         </div>
       ))}
     </div>

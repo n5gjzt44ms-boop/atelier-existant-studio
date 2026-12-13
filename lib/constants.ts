@@ -242,6 +242,10 @@ export const FAMILLE_GUIDE: Record<string, { titre: string; texte: string }> = {
     titre: 'Des matériaux de réparation incompatibles',
     texte: 'Une grande partie des dégradations des façades vient de réparations faites au ciment au cours du XXe siècle. Plus dur et plus étanche que la pierre, le ciment bloque l’humidité dans le mur et concentre les dégradations sur la pierre elle-même. Le retour à des mortiers et enduits de chaux est la base de toute restauration durable.',
   },
+  Métal: {
+    titre: 'La corrosion des éléments métalliques',
+    texte: 'Les aciers pris dans la maçonnerie (poutrelles, linteaux, scellements, tirants) rouillent au contact de l’humidité. En rouillant, l’acier gonfle : il fait éclater les pierres et les joints qui l’entourent et perd peu à peu sa résistance. Assécher la maçonnerie, puis traiter ou remplacer ces éléments, arrête le phénomène.',
+  },
   Bois: {
     titre: 'L’état des bois de structure',
     texte: 'Les charpentes et planchers en bois sont sensibles à l’humidité et aux insectes. Un bois sec et ventilé peut durer plusieurs siècles ; un bois humide et confiné peut être attaqué par des champignons ou des insectes qui réduisent sa résistance. Les têtes de poutres encastrées dans des murs humides sont les points les plus exposés.',

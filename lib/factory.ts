@@ -1,6 +1,8 @@
 import { DEFAULT_EMPLOYES } from './business';
 import { DEFAULT_MISSION, DEFAULT_PHASE } from './constants';
 import type { DeliverableType, Desordre, Dossier, PhasePlanning, Priority } from './types';
+import type { PreconisationType } from './preconisations';
+import { proposer } from './barrer';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -232,8 +234,9 @@ export function lotsDe(x: { lot?: string; lots?: string[] }): string[] {
 /** Met à jour la liste des corps d'état en gardant « lot » = le premier (chiffrage, tableaux par lot). */
 export const avecLots = <T extends { lot: string; lots?: string[] }>(x: T, lots: string[]): T => ({ ...x, lots, lot: lots[0] ?? '' });
 
-export function applyTemplate(d: Desordre, t: DesordreTemplate): Desordre {
-  return {
+export function applyTemplate(d: Desordre, t: DesordreTemplate, opts: { precos?: PreconisationType[]; mode?: DeliverableType } = {}): Desordre {
+  // « Tout est proposé, on barre » : toutes les variantes du désordre type et toutes ses préconisations
+  return proposer({
     ...d,
     type: t.type,
     famille: t.famille,
@@ -251,7 +254,8 @@ export function applyTemplate(d: Desordre, t: DesordreTemplate): Desordre {
     confiance: 'moyen',
     chiffrage: { ...d.chiffrage, unite: t.unite },
     aRelire: true,
-  };
+    solutions: opts.mode === 'diagnostic' ? [] : d.solutions,
+  }, t, opts.precos ?? [], opts.mode ?? 'conseil');
 }
 
 /** Ajoute une première ligne de chiffrage à partir d'un ouvrage de la bibliothèque de prix. */

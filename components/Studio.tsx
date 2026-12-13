@@ -17,13 +17,14 @@ import { useLibrary } from './LibraryProvider';
 import { StepAnnuaire, StepContexte, StepDesordres, StepMesures, StepPhotos, StepProjet, StepSynthese, StepZones, type Affaire } from './steps';
 import { StepClasseur, StepPreconisations, StepVigilance } from './steps2';
 import DossierAccueil, { avancement, nouvelleVersion, StepEnvois } from './DossierAccueil';
+import StepRelecture from './Relecture';
 
-type StepKey = 'accueil' | 'projet' | 'contexte' | 'zones' | 'photos' | 'desordres' | 'mesures' | 'vigilance' | 'preconisations' | 'synthese' | 'annuaire' | 'consultation' | 'classeur' | 'commercial' | 'envois';
+type StepKey = 'accueil' | 'projet' | 'contexte' | 'zones' | 'photos' | 'desordres' | 'mesures' | 'vigilance' | 'preconisations' | 'synthese' | 'annuaire' | 'consultation' | 'relecture' | 'classeur' | 'commercial' | 'envois';
 const GESTION: StepKey[] = ['commercial', 'classeur', 'envois'];
 const STEP_LABEL: Record<StepKey, string> = {
   projet: 'Projet', contexte: 'Contexte', zones: 'Zones', photos: 'Photos', desordres: 'Désordres',
   mesures: 'Mesures', vigilance: 'Vigilance et études', preconisations: 'Préconisations', synthese: 'Synthèse', annuaire: 'Annuaire',
-  consultation: 'Consultation', classeur: 'Classeur', commercial: 'Devis et factures', accueil: 'Vue d’ensemble', envois: 'Livrables envoyés',
+  consultation: 'Consultation', relecture: 'Relecture avant envoi', classeur: 'Classeur', commercial: 'Devis et factures', accueil: 'Vue d’ensemble', envois: 'Livrables envoyés',
 };
 const stepLabel = (s: StepKey, type: Dossier['type']) => (s === 'synthese' && type === 'avis' ? 'Avis général' : s === 'desordres' && type === 'avis' ? 'Relevé des désordres' : STEP_LABEL[s]);
 
@@ -31,7 +32,7 @@ const stepLabel = (s: StepKey, type: Dossier['type']) => (s === 'synthese' && ty
 const STEP_ANCHOR: Record<StepKey, string[]> = {
   projet: ['cover'], contexte: ['lieu', 'contexte'], zones: ['zones', 'constatsZones', 'exterieur'], photos: ['reportage', 'constatsZones'],
   desordres: ['fiches', 'desordresListe', 'constatsZones'], mesures: ['mesures'], synthese: ['syntheseRedigee', 'preconisations', 'conclusion'], annuaire: ['annuaire'], consultation: ['consultation', 'comparatif'], commercial: ['cover'],
-  vigilance: ['vigilance', 'etudes'], preconisations: ['preconisationsDiag', 'mesures'], classeur: ['cover'], accueil: ['cover'], envois: ['cover'],
+  vigilance: ['vigilance', 'etudes'], preconisations: ['preconisationsDiag', 'mesures'], relecture: ['cover'], classeur: ['cover'], accueil: ['cover'], envois: ['cover'],
 };
 
 /** Page du livrable → étape de rédaction où elle se modifie (clic dans l'aperçu). */
@@ -53,6 +54,7 @@ function stepsFor(type: Dossier['type']): StepKey[] {
   s.push('synthese');
   if (type === 'conseil' || type === 'accompagnement') s.push('annuaire');
   if (type === 'accompagnement') s.push('consultation');
+  s.push('relecture');
   return s;
 }
 
@@ -300,6 +302,7 @@ export default function Studio({ initial, onSave, onBack, sync, onRetry, allDoss
               {current === 'classeur' && <StepClasseur dossier={dossier} update={update} />}
               {current === 'synthese' && <StepSynthese dossier={dossier} update={update} onOpenDesordre={(id) => { setStep('desordres'); setOpenId(id); }} />}
               {current === 'annuaire' && <StepAnnuaire dossier={dossier} update={update} />}
+              {current === 'relecture' && <StepRelecture dossier={dossier} update={update} aller={(c) => (c.desordre ? naviguer({ desordre: c.desordre, champ: c.champ }) : steps.includes(c.step as StepKey) && goStep(c.step as StepKey))} />}
               {current === 'consultation' && <ConsultationStep dossier={dossier} update={update} />}
               {current === 'commercial' && <CommercialStep dossier={dossier} update={update} all={allDossiers} onPrint={(kind, id) => setPrinting({ kind, id })} />}
 
@@ -336,7 +339,7 @@ export default function Studio({ initial, onSave, onBack, sync, onRetry, allDoss
             <p className="font-serif text-xl font-semibold text-foret">Des fiches ne sont pas relues</p>
             <p className="mt-2 text-[14px] text-charbon/75">{dossier.desordres.filter((d) => d.aRelire).length} fiche(s) contiennent encore un texte pré-rédigé non relu. Le rapport doit refléter ce que vous avez réellement observé.</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" className="btn-primary" onClick={() => { setConfirmExport(false); setStep('desordres'); setOpenId(null); }}>Relire les fiches</button>
+              <button type="button" className="btn-primary" onClick={() => { setConfirmExport(false); goStep('relecture'); }}>Relecture avant envoi</button>
               <button type="button" className="btn-ghost" onClick={() => handleExport(true)}>Exporter quand même</button>
             </div>
           </div>

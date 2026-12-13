@@ -16,6 +16,8 @@ import { adapterTexte } from '@/lib/pressePapier';
 import { CATEGORIES_DESORDRE, CATEGORIES_PRECO, categorieDesordre, motsDesordre } from '@/lib/catalogue';
 import { PRECISIONS_VERIF, ficheApprenable, ficheVersModele, modeleDe, sansMentionVerif, suggestions as suggestionsDe } from '@/lib/fiches';
 import Catalogue, { itemsDesordres, itemsPrecos } from './Catalogue';
+import { ChoixEtiquettes, Variantes, avecChoix } from './Variantes';
+import { barrerSolution, remettreSolution } from '@/lib/barrer';
 
 interface Props {
   desordre: Desordre;
@@ -78,11 +80,8 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
     if (hasText && pendingTpl !== type) { setPendingTpl(type); return; }
     setPendingTpl(null);
     noteUse('desordre', t.type);
-    let applied = applyTemplate(d, t);
-    if (avecSolutions && !(d.solutions ?? []).length) {
-      const sugg = lib.preconisations.filter((x) => x.pour?.includes(t.type)).slice(0, 3);
-      applied = { ...applied, solutions: sugg.length ? sugg.map(solutionFrom) : [{ id: uid(), titre: 'Solution proposée', texte: t.preconisation }] };
-    }
+    // Toutes les variantes et toutes les préconisations de la bibliothèque pour ce désordre : on barre ce qui ne convient pas
+    const applied = applyTemplate(d, t, { precos: lib.preconisations, mode });
     const nl = avecChiffrage && t.prixId && !lignes.length ? ligneFor(t.prixId, d.chiffrage.quantite || 1) : null;
     onChange(nl ? withLignes(applied, [nl]) : applied);
   };
@@ -269,10 +268,12 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
 
         {/* Lecture en niveaux */}
         <section className="space-y-5">
-          <div data-champ="constat"><PhraseField phraseKey="constat" label={simple ? 'Observation (courte)' : '1 · Constat factuel'} hint={simple ? 'une ou deux phrases suffisent pour l’avis' : 'ce qui est visible'} rows={simple ? 2 : 3} value={d.constat} onChange={(v) => set('constat', v)} placeholder="Ex. Fissure verticale traversante, ouverture 1 à 2 mm, à l’angle nord-est, de l’appui de fenêtre jusqu’à l’égout…" /></div>
+          <div data-champ="constat"><PhraseField phraseKey="constat" label={simple ? 'Observation (courte)' : '1 · Constat factuel'} hint={simple ? 'une ou deux phrases suffisent pour l’avis' : 'ce qui est visible'} rows={simple ? 2 : 3} value={d.constat} onChange={(v) => set('constat', v)} placeholder="Ex. Fissure verticale traversante, ouverture 1 à 2 mm, à l’angle nord-est, de l’appui de fenêtre jusqu’à l’égout…" />
+            <Variantes d={d} k="constat" onChange={onChange} /><ChoixEtiquettes texte={d.constat} onChange={(v, f) => onChange(avecChoix(d, 'constat', v, f))} /></div>
 
           {!simple && <div data-champ="analyse">
             <PhraseField phraseKey="analyse" label="2 · Analyse et hypothèses" hint="causes probables" value={d.analyse} onChange={(v) => set('analyse', v)} placeholder="Ex. Défaut de chaînage d’angle ou tassement différentiel…" />
+            <Variantes d={d} k="analyse" onChange={onChange} /><ChoixEtiquettes texte={d.analyse} onChange={(v, f) => onChange(avecChoix(d, 'analyse', v, f))} />
             <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex items-center gap-2">
                 <span className="label-caps">Confiance</span>
@@ -300,11 +301,13 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
             )}
           </div>}
 
-          {!simple && <div data-champ="investigations"><PhraseField phraseKey="investigations" label="3 · Investigations complémentaires" hint="facultatif" rows={2} value={d.investigations} onChange={(v) => set('investigations', v)} placeholder="Ex. Analyse de mortier, sondage local, diagnostic des bois…" /></div>}
+          {!simple && <div data-champ="investigations"><PhraseField phraseKey="investigations" label="3 · Investigations complémentaires" hint="facultatif" rows={2} value={d.investigations} onChange={(v) => set('investigations', v)} placeholder="Ex. Analyse de mortier, sondage local, diagnostic des bois…" />
+            <Variantes d={d} k="investigations" onChange={onChange} /><ChoixEtiquettes texte={d.investigations} onChange={(v, f) => onChange(avecChoix(d, 'investigations', v, f))} /></div>}
 
           {!simple && !avecSolutions && (
             <div data-champ="preconisation">
               <PhraseField phraseKey="preconisation" label="4 · Préconisation et solution durable" hint="compatible bâti ancien" value={d.preconisation} onChange={(v) => set('preconisation', v)} placeholder="Ex. Purge des joints ciment et rejointoiement à la chaux, sable de rivière lavé…" />
+              <Variantes d={d} k="preconisation" onChange={onChange} /><ChoixEtiquettes texte={d.preconisation} onChange={(v, f) => onChange(avecChoix(d, 'preconisation', v, f))} />
               <div className="mt-2 flex flex-wrap items-start gap-2"><PrecoSelect label="+ Insérer une préconisation type…" /><EnregistrerPreco texte={d.preconisation} desordre={d} /></div>
             </div>
           )}
@@ -320,12 +323,26 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
                       <input value={so.titre} onChange={(e) => setSolutions(solutions.map((x) => (x.id === so.id ? { ...x, titre: e.target.value } : x)))} className="field min-w-[200px] flex-1 py-1.5 text-[14px] font-medium" aria-label="Titre de la solution" />
                       <label className="flex items-center gap-1.5 text-[12px]"><input type="radio" checked={!!so.recommandee} onChange={() => setSolutions(solutions.map((x) => ({ ...x, recommandee: x.id === so.id })))} /> Recommandée</label>
                       <button type="button" className="px-1 text-charbon/50" disabled={i === 0} onClick={() => { const l = [...solutions]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setSolutions(l); }} aria-label="Monter">↑</button>
-                      <button type="button" className="px-1 text-terre" onClick={() => setSolutions(solutions.filter((x) => x.id !== so.id))} aria-label="Retirer">×</button>
+                      <button type="button" className="flex h-6 w-6 items-center justify-center rounded border border-terre/50 text-[12px] text-terre hover:bg-terre-50" onClick={() => onChange(barrerSolution(d, so.id))} title="Barrer : retirer cette solution du rapport (elle reste ci-dessous, à remettre d’un clic)" aria-label="Barrer">✕</button>
                     </div>
                     <TextArea rows={2} value={so.texte} onChange={(v) => setSolutions(solutions.map((x) => (x.id === so.id ? { ...x, texte: v } : x)))} className="mt-2" />
+                    <ChoixEtiquettes texte={so.texte} onChange={(v) => setSolutions(solutions.map((x) => (x.id === so.id ? { ...x, texte: v } : x)))} />
                     <div className="mt-1"><EnregistrerPreco texte={so.texte} titre={so.titre} desordre={d} /></div>
                   </div>
                 ))}
+                {(d.solutionsBarrees ?? []).length > 0 && (
+                  <div className="rounded-md border border-dashed border-pierre-100 px-3 py-2">
+                    <p className="mb-1 text-[12px] text-charbon/55">Solutions barrées (absentes du rapport) :</p>
+                    <ul className="space-y-1">
+                      {(d.solutionsBarrees ?? []).map((so) => (
+                        <li key={so.id} className="flex items-center gap-2 text-[13px]">
+                          <button type="button" className="flex h-6 w-6 items-center justify-center rounded border border-sauge text-[12px] text-sauge hover:bg-sauge-50" onClick={() => onChange(remettreSolution(d, so.id))} title="Remettre cette solution" aria-label="Remettre">↺</button>
+                          <span className="text-charbon/45 line-through">{so.titre || so.texte.slice(0, 80)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <PrecoSelect label="+ Ajouter une préconisation type…" />
                   <button type="button" className="btn-ghost min-h-[36px] text-[13px]" onClick={() => setSolutions([...solutions, { id: uid(), titre: '', texte: '' }])}>+ Solution libre</button>

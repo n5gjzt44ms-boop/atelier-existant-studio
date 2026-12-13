@@ -1,7 +1,9 @@
 /**
- * « Trous » des textes types : passages à compléter marqués « … » (mesures, listes de choix,
- * « Traversante : … »). Quand ils ne sont pas remplis, on les retire pour ne garder que des phrases
- * complètes, au lieu de laisser l'utilisatrice les effacer à la main à chaque fiche.
+ * « Trous » des textes types : passages à compléter marqués « … » (mesures, « Traversante : … »).
+ * Quand ils ne sont pas remplis, on les retire pour ne garder que des phrases complètes, au lieu de
+ * laisser l'utilisatrice les effacer à la main à chaque fiche.
+ * Les listes de choix « (a / b / c) » sont gardées : dans la fiche, elles deviennent des étiquettes
+ * à écarter d'un clic (lib/choix.ts).
  */
 
 const T = '…';
@@ -33,12 +35,8 @@ function ligne(l: string): string {
   s = s.replace(/\s+(?:en|sur|sous|dans)\s+…\s*(\([^()/]+\))/gi, ' $1');
   s = s.replace(/…\s*\(([^()/]+)\)/g, '$1');
   // « présentant … (a / b / c) », « Présence de … (a / b) » : la phrase n'a de sens qu'avec les choix
-  s = s.replace(/(présentant|présence de|\s:)\s*…\s*\(([^()]*\s\/\s[^()]*)\)/gi, (_, v: string, l: string) => {
-    const x = l.split(/\s*\/\s*/);
-    return `${v.trim() === ':' ? ' :' : v} ${x.length > 1 ? `${x.slice(0, -1).join(', ')} ou ${x[x.length - 1]}` : x[0]}`;
-  });
-  // 3. Listes de choix « (ciment / chaux / plâtre) » : à choisir, donc retirées si non choisies
-  s = s.replace(/\s*\([^()]*\s\/\s[^()]*\)/g, '');
+  // 3. Listes de choix « … (ciment / chaux / plâtre) » : gardées (étiquettes à écarter dans la fiche), sans les points
+  s = s.replace(/…\s*(\([^()]*\s\/\s[^()]*\))/g, '$1');
   // 4. Mesures non remplies
   s = s.replace(new RegExp(`([,;]\\s*)${NOM_MESURE}\\s*${MESURE}`, 'g'), '$1');
   s = s.replace(new RegExp(`\\s*d’ouverture\\s*${MESURE}`, 'g'), '');

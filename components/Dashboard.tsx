@@ -136,7 +136,7 @@ export default function Dashboard({ dossiers, onOpen, onCreate, onDelete, onUpda
                       <span className={`absolute right-3 top-3 rounded-full border bg-white px-2.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
                     </div>
                     <div className="flex flex-1 flex-col p-4">
-                      <p className="label-caps">{d.numero} · {DELIVERABLES[d.type].court}</p>
+                      <p className="label-caps">{d.numero}{d.origine ? ` · indice ${d.version}` : ''} · {DELIVERABLES[d.type].court}</p>
                       <span className="mt-1 flex flex-wrap gap-1">
                         <span className="rounded-full bg-sauge-100 px-2 py-0.5 text-[11px] text-foret">{d.prospect ? 'Devis en préparation' : etapeOf(d)}</span>
                         {affaireCount(d) > 1 && <span className="rounded-full bg-terre-50 px-2 py-0.5 text-[11px] text-terre">{affaireCount(d)} missions pour ce bien</span>}

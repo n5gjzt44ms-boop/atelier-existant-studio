@@ -100,7 +100,7 @@ export default function Home() {
       <Studio key={open.id} initial={open} onSave={onSave} onBack={() => setOpenId(null)} sync={sync} onRetry={retry} allDossiers={dossiers}
         topNav={nav('dossiers')}
         onMail={(modele) => go({ k: 'relation', tab: 'mails', mail: { modele, dossierId: open.id } })}
-        affaire={{ missions, onOpen: (id) => setOpenId(id), onNew: (type, reprendre) => nouvelleMission(open, type, reprendre) }} />
+        affaire={{ missions, onOpen: (id) => setOpenId(id), onNew: (type, reprendre) => nouvelleMission(open, type, reprendre), onCopie: (d) => { upsert(d); setOpenId(d.id); } }} />
     );
   } else {
     let body: React.ReactNode;

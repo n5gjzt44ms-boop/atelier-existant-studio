@@ -90,6 +90,12 @@ export interface Desordre {
   investigations: string;
   preconisation: string; // ACT
   solutions?: Solution[]; // Diagnostic structurel : plusieurs solutions proposées par désordre
+  /** Fiche « à barrer » : toutes les variantes proposées par le désordre type (lignes, ou blocs de préconisation) */
+  propositions?: Partial<Record<'constat' | 'analyse' | 'investigations' | 'preconisation', string[]>>;
+  /** Variantes barrées (retirées du texte, mais remises d'un clic) */
+  barres?: Partial<Record<'constat' | 'analyse' | 'investigations' | 'preconisation', string[]>>;
+  /** Solutions barrées (Diagnostic structurel) */
+  solutionsBarrees?: Solution[];
   lot: string; // corps d'état
   chiffrage: Chiffrage;
 }
@@ -313,6 +319,11 @@ export interface Dossier {
   photosAClasser?: Photo[]; // bac des photos importées pas encore rangées dans une zone ou une fiche
   classeur?: { echanges: Echange[]; documents: Photo[]; versions?: VersionLivrable[] };
   dates?: { finalise?: string; envoye?: string }; // passages au statut finalisé / envoyé (agenda et rappels)
+
+  /** Copie faite par « Dupliquer et améliorer » : dossier d'origine (jamais modifié) */
+  origine?: { id: string; version: string };
+  /** Réglages de mise en page du rapport */
+  rapport?: { listeDesordres?: 'tableau' | 'liste' };
 
   finances: {
     aleasPct: number; // provision pour aléas (%)

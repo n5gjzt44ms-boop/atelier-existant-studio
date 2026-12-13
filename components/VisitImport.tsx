@@ -166,7 +166,7 @@ export default function VisitImport({ dossier, onDone, onClose, lockZone }: { do
       const t = tpl(g.kind);
       let d = newDesordre(desordres, g.zone, t?.priorite ?? 'P2');
       d = { ...d, photoEnsemble: photos[0] ?? null, photoDetail: photos[1] ?? null, autresPhotos: photos.slice(2) };
-      d = t ? withPrix(applyTemplate(d, t), lib.prix.find((x) => x.id === t.prixId)) : { ...d, type: 'À qualifier', element: '', aRelire: true };
+      d = t ? withPrix(applyTemplate(d, t, { precos: lib.preconisations, mode: dossier.type }), lib.prix.find((x) => x.id === t.prixId)) : { ...d, type: 'À qualifier', element: '', aRelire: true };
       if (t) noteUse('desordre', t.type);
       desordres = [...desordres, d];
       created++;

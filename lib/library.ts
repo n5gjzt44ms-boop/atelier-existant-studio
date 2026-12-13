@@ -5,6 +5,8 @@ import { ELEMENTS_PLUS, GUIDES_PLUS, LOTS_PLUS, LOT_BIBLIO, PRECOS_PLUS, TEMPLAT
 import { ELEMENTS_PLUS_B, GUIDES_PLUS_B, LOTS_PLUS_B, LOT_BIBLIO_B, PRECOS_PLUS_B, TEMPLATES_PLUS_B } from './biblio2026b';
 import { FUSIONS_DESORDRES, FUSIONS_PRECOS, METIERS, estAncienLot, fusionnerDesordres, fusionnerPrecos, metiersDe } from './catalogue';
 import { ELEMENTS_PLUS_C, LOTS_PLUS_C, LOT_BIBLIO_C, PRECOS_PLUS_C, TEMPLATES_PLUS_C } from './biblio2026c';
+import { ELEMENTS_D, LOT_BIBLIO_D } from './biblio2026d';
+import { refondre } from './refonte';
 
 /** Lots d'enrichissement livrés une seule fois dans les bibliothèques existantes. */
 const LOTS_ENRICHISSEMENT = [
@@ -304,9 +306,9 @@ function ranger(l: Library, fusion: boolean): Library {
 }
 
 export function defaultLibrary(): Library {
-  return ranger({
+  return refondre(ranger({
     version: 1,
-    phrases: clone({ ...DEFAULT_PHRASES, elements: [...DEFAULT_PHRASES.elements, ...ELEMENTS_PLUS, ...ELEMENTS_PLUS_B, ...ELEMENTS_PLUS_C], lots: [...DEFAULT_PHRASES.lots, ...LOTS_PLUS, ...LOTS_PLUS_B, ...LOTS_PLUS_C] }),
+    phrases: clone({ ...DEFAULT_PHRASES, elements: Array.from(new Set([...DEFAULT_PHRASES.elements, ...ELEMENTS_PLUS, ...ELEMENTS_PLUS_B, ...ELEMENTS_PLUS_C, ...ELEMENTS_D])), lots: [...DEFAULT_PHRASES.lots, ...LOTS_PLUS, ...LOTS_PLUS_B, ...LOTS_PLUS_C] }),
     desordres: clone([...TEMPLATES, ...TEMPLATES_PLUS, ...TEMPLATES_PLUS_B, ...TEMPLATES_PLUS_C]),
     prix: clone(DEFAULT_PRIX),
     prestations: clone(DEFAULT_PRESTATIONS),
@@ -325,8 +327,8 @@ export function defaultLibrary(): Library {
     realisations: [],
     favoris: [],
     usage: {},
-    lotsLivres: [...LOTS_ENRICHISSEMENT.map((l) => l.id), FUSION_ID],
-  }, true);
+    lotsLivres: [...LOTS_ENRICHISSEMENT.map((l) => l.id), FUSION_ID, LOT_BIBLIO_D],
+  }, true));
 }
 
 /** Complète une bibliothèque enregistrée avec les listes ajoutées depuis. */
@@ -360,9 +362,12 @@ export function normalizeLibrary(raw: Partial<Library> | null | undefined): Libr
     }
   }
   const fusion = !livres.includes(FUSION_ID);
-  return ranger({
+  // Refonte de décembre 2026 : 34 désordres larges, une seule fois (les anciens deviennent des alias)
+  const refonte = !livres.includes(LOT_BIBLIO_D);
+  if (refonte && raw.phrases) phrases.elements = Array.from(new Set([...phrases.elements, ...ELEMENTS_D]));
+  const r = ranger({
     version: 1,
-    lotsLivres: [...livres, ...aLivrer.map((l) => l.id), ...(fusion ? [FUSION_ID] : [])],
+    lotsLivres: [...livres, ...aLivrer.map((l) => l.id), ...(fusion ? [FUSION_ID] : []), ...(refonte ? [LOT_BIBLIO_D] : [])],
     phrases,
     desordres,
     prix: raw.prix?.length ? raw.prix : base.prix,
@@ -383,4 +388,5 @@ export function normalizeLibrary(raw: Partial<Library> | null | undefined): Libr
     favoris: raw.favoris ?? [],
     usage: raw.usage ?? {},
   }, fusion);
+  return refonte ? refondre(r) : r;
 }

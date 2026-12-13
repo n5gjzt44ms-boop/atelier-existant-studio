@@ -72,6 +72,7 @@ export function collerFiche(d: Dossier, source: Desordre, ancienne: { code: stri
 }
 
 /* ─── Synchronisation des fiches d'un même désordre ─── */
+import { reporterBarres, seulementBarres } from './barrer';
 const CHAMPS_TEXTE = ['constat', 'analyse', 'investigations', 'preconisation'] as const;
 const CHAMPS_SIMPLES = ['lot', 'lots', 'priorite', 'confiance', 'phase', 'element'] as const;
 const zoneDe = (d: Dossier, code: string) => d.zones.find((z) => z.code === code);
@@ -89,19 +90,22 @@ export function fichesJumelles(d: Dossier, f: Desordre): Desordre[] {
  */
 export function synchroniserJumelles(d: Dossier, avant: Desordre | undefined, apres: Desordre): Desordre[] {
   if (!avant) return d.desordres.map((x) => (x.id === apres.id ? apres : x));
+  // Variantes barrées ou remises : reportées telles quelles sur les jumelles (on barre une seule fois), sans « personnaliser » la fiche
+  const barres = seulementBarres(avant, apres);
+  const solBarres = JSON.stringify(avant.solutionsBarrees ?? []) !== JSON.stringify(apres.solutionsBarrees ?? []);
   const changes: string[] = [];
-  for (const k of [...CHAMPS_TEXTE, ...CHAMPS_SIMPLES]) if (avant[k] !== apres[k]) changes.push(k);
-  if (JSON.stringify(avant.solutions ?? []) !== JSON.stringify(apres.solutions ?? [])) changes.push('solutions');
+  for (const k of [...CHAMPS_TEXTE, ...CHAMPS_SIMPLES]) if (avant[k] !== apres[k] && !(barres as string[]).includes(k)) changes.push(k);
+  if (!solBarres && JSON.stringify(avant.solutions ?? []) !== JSON.stringify(apres.solutions ?? [])) changes.push('solutions');
   const f: Desordre = changes.length ? { ...apres, perso: Array.from(new Set([...(apres.perso ?? []), ...changes])) } : apres;
   const jum = avant.type === apres.type ? new Set(fichesJumelles(d, apres).map((x) => x.id)) : new Set<string>();
   const zF = zoneDe(d, apres.zoneCode);
   const source = zF ? { code: zF.code, nom: zF.nom } : undefined;
   return d.desordres.map((x) => {
     if (x.id === f.id) return f;
-    if (!jum.has(x.id) || !changes.length) return x;
+    if (!jum.has(x.id) || (!changes.length && !barres.length && !solBarres)) return x;
     const zX = zoneDe(d, x.zoneCode);
     const libre = (k: string) => !(x.perso ?? []).includes(k);
-    let y: Desordre = x;
+    let y: Desordre = barres.length || solBarres ? reporterBarres(avant, apres, x) : x;
     for (const k of CHAMPS_TEXTE) if (changes.includes(k) && libre(k)) y = { ...y, [k]: adapterTexte(apres[k], source, zX) };
     for (const k of CHAMPS_SIMPLES) if (changes.includes(k) && libre(k)) y = { ...y, [k]: apres[k] };
     if (changes.includes('solutions') && libre('solutions')) {

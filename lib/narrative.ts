@@ -23,13 +23,54 @@ export function precoOf(d: Desordre): string {
 const NOMBRES = ['aucun', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
 const nb = (n: number, fem = false) => (n === 1 && fem ? 'une' : NOMBRES[n] ?? String(n));
 const pl = (n: number, s: string, p = s + 's') => (n > 1 ? p : s);
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const lower = (s: string) => (/^[A-ZÀ-Ü]{2}/.test(s) || /^[IVXL]+e\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const firstSentence = (s: string) => (s.split(/(?<=[.!?])\s/)[0] ?? '').trim();
 const clean = (s: string) => s.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
 const joinFr = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`);
 
+const PLURIEL_CATEGORIE: Record<string, string> = { CAV: 'caves', FAC: 'façades', EXT: 'zones extérieures', COM: 'zones de combles', RDC: 'pièces du rez-de-chaussée', ETG: 'pièces à l’étage' };
+
+/** Un même désordre relevé dans plusieurs zones : une seule ligne, avec la liste des zones. */
+export interface GroupeType { type: string; items: Desordre[]; zones: string[] }
+export function grouperParType(list: Desordre[]): GroupeType[] {
+  const m = new Map<string, GroupeType>();
+  for (const d of list) {
+    const k = d.type.trim().toLowerCase();
+    const g = m.get(k) ?? { type: d.type.trim(), items: [], zones: [] };
+    g.items.push(d);
+    if (d.zoneCode && !g.zones.includes(d.zoneCode)) g.zones.push(d.zoneCode);
+    m.set(k, g);
+  }
+  return [...m.values()];
+}
+
+/** « cave principale », « escalier jardin et cave annexe », « 4 caves (CAV-01, CAV-02, CAV-04, CAV-05) ». */
+export function libelleZones(dossier: Dossier, codes: string[]): string {
+  if (!codes.length) return 'zone à préciser';
+  const zones = codes.map((c) => dossier.zones.find((z) => z.code === c));
+  const noms = codes.map((c, i) => lower((zones[i]?.nom || c).trim()));
+  if (codes.length <= 2) return joinFr(noms);
+  const cats = new Set(zones.map((z) => z?.categorie));
+  const cat = cats.size === 1 ? [...cats][0] : undefined;
+  return `${nb(codes.length, true)} ${cat && PLURIEL_CATEGORIE[cat] ? PLURIEL_CATEGORIE[cat] : 'zones'} : ${joinFr(codes)}`;
+}
+
+/** Préconisation d'un groupe : la plus fréquente parmi ses fiches. */
+function precoGroupe(g: GroupeType): string {
+  const n = new Map<string, number>();
+  for (const d of g.items) { const t = firstSentence(precoOf(d)); if (t) n.set(t, (n.get(t) ?? 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
+/** Préconisation de surveillance ou d'entretien (et non de travaux). */
+const SURVEILLANCE = /^(nous préconisons (une |la |le )?)?(surveill|suivi|suivre|contr[ôo]l|pose de t[ée]moins|relev|v[ée]rifi|entretien|nettoyage r[ée]gulier|observ)/i;
+
+/** Corrosion des aciers : expliquée à part (ce n'est pas un mouvement de la structure). */
+const METAL = /corro|oxyd|rouill|métalli|metalli|aciers?\b/i;
+
 export function familleOf(d: Desordre): string {
-  if (d.famille) return d.famille;
+  if (METAL.test(d.type)) return 'Métal';
+  if (d.famille && d.famille !== 'À catégoriser') return d.famille;
   const t = TEMPLATES.find((x) => x.type === d.type);
   if (t) return t.famille;
   if (/eau|humid|infiltr|capill|condens|sel|salp|gel/i.test(d.type)) return 'Eau & humidité';
@@ -44,8 +85,6 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
   const avecEtapes = opts.etapes ?? true;
   const { meta, contexte } = dossier;
   const list = sortDesordres(dossier.desordres);
-  const zoneName = (c: string) => dossier.zones.find((z) => z.code === c)?.nom || c;
-  const where = (d: Desordre) => (d.zoneCode ? lower(zoneName(d.zoneCode)) : 'zone à préciser');
   const blocks: Block[] = [];
   const byP = (p: Priority) => list.filter((d) => d.priorite === p);
   const totals = totalsByPriority(list);
@@ -74,7 +113,7 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
   const familles = Object.entries(list.reduce<Record<string, number>>((acc, d) => { const f = familleOf(d); acc[f] = (acc[f] ?? 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1]);
   if (familles.length && familles[0][0] !== 'Autres') {
     const [f, n] = familles[0];
-    const lib: Record<string, string> = { 'Eau & humidité': 'à l’eau et à l’humidité', 'Fissures & structure': 'aux mouvements de la structure', 'Pierre & enduits': 'à l’état des maçonneries et des enduits', Bois: 'à l’état des bois de structure' };
+    const lib: Record<string, string> = { 'Eau & humidité': 'à l’eau et à l’humidité', 'Fissures & structure': 'aux mouvements de la structure', 'Pierre & enduits': 'à l’état des maçonneries et des enduits', Bois: 'à l’état des bois de structure', Métal: 'à la corrosion des éléments métalliques' };
     retenir.push(`${n > list.length / 2 ? 'La majorité' : 'Une part importante'} des désordres est liée ${lib[f] ?? lower(f)}. ${f === 'Eau & humidité' ? 'C’est une bonne nouvelle : en traitant l’eau à sa source, on arrête la plupart des dégradations.' : ''}`.trim());
   }
   if (dossier.conclusion.bilan.trim()) retenir.push(dossier.conclusion.bilan.trim());
@@ -95,7 +134,7 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
   const origines: Block[] = familles.filter(([f]) => FAMILLE_GUIDE[f]).map(([f]) => ({
     titre: FAMILLE_GUIDE[f].titre,
     paragraphes: [FAMILLE_GUIDE[f].texte, 'Dans votre bâtiment, cela concerne :'],
-    puces: list.filter((d) => familleOf(d) === f).map((d) => `${d.type} (${where(d)}, fiche ${d.numero})`),
+    puces: grouperParType(list.filter((d) => familleOf(d) === f)).map((g) => `${g.type} (${libelleZones(dossier, g.zones)} ; ${pl(g.items.length, 'fiche')} ${joinFr(g.items.map((d) => d.numero))})`),
   }));
   if (origines.length) blocks.push({ titre: 'Comprendre l’origine des désordres', paragraphes: ['Les désordres d’un bâtiment ancien ont presque toujours une cause commune. Les comprendre permet de traiter la source plutôt que les symptômes.'], sous: origines, style: 'cartes' });
 
@@ -106,7 +145,7 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
     paragraphes: urgents.length
       ? [`${nb(urgents.length, false).replace(/^./, (c) => c.toUpperCase())} ${pl(urgents.length, 'désordre demande', 'désordres demandent')} une intervention rapide, car ${pl(urgents.length, 'il met', 'ils mettent')} en jeu la sécurité ou ${pl(urgents.length, 'aggrave', 'aggravent')} chaque mois l’état du bâtiment.${avecBudget && totals.P1.haut > 0 ? ` Le budget correspondant est estimé ${totals.P1.bas === totals.P1.haut ? `à ${fmtRange(totals.P1)}` : `entre ${fmtRange(totals.P1).replace(' – ', ' et ')}`} hors taxes.` : ''}`]
       : ['Aucun désordre ne nécessite d’intervention d’urgence. Les travaux peuvent être planifiés sereinement, en respectant l’ordre décrit ci-après.'],
-    puces: urgents.map((d) => `${d.type} — ${where(d)} : ${lower(firstSentence(precoOf(d)) || 'intervention à définir')}`),
+    puces: grouperParType(urgents).map((g) => `${g.type} (${libelleZones(dossier, g.zones)}) : ${lower(precoGroupe(g) || 'intervention à définir')}`),
     style: 'urgent',
   });
 
@@ -126,7 +165,7 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
     return {
       titre: `Étape ${i + 1} — ${ph.titre}`,
       paragraphes: [PHASE_GUIDE[ph.phase], ...(infos ? [infos] : [])],
-      puces: ph.items.map((d) => `${d.type} (${where(d)}) : ${lower(firstSentence(precoOf(d)) || 'à définir')}`),
+      puces: grouperParType(ph.items).map((g) => `${g.type} (${libelleZones(dossier, g.zones)}) : ${lower(precoGroupe(g) || 'à définir')}`),
     };
   });
   if (avecEtapes) blocks.push({
@@ -146,9 +185,11 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
       style: 'priorites',
       titre: 'Par où commencer',
       paragraphes: ['Dans un bâtiment ancien, l’ordre des interventions compte autant que les interventions elles-mêmes : on arrête l’eau, on laisse sécher, on consolide, puis seulement on finit. Pour chaque désordre, les fiches détaillent les différentes solutions possibles.'],
-      sous: groupes.filter(([p]) => byP(p).length).map(([p, titre, texte]) => ({
+      sous: groupes.filter(([p]) => byP(p).length).map(([p, titre, texte]) => p === 'P1' ? ({
+        titre, paragraphes: [`${texte} Il s’agit des ${pl(byP(p).length, 'interventions', 'interventions')} listées ci-dessus, dans « Ce qui doit être fait rapidement ».`],
+      }) : ({
         titre, paragraphes: [texte],
-        puces: byP(p).map((d) => `${d.type} (${where(d)}) : ${lower(firstSentence(precoOf(d)) || 'solutions à étudier')}`),
+        puces: grouperParType(byP(p)).map((g) => `${g.type} (${libelleZones(dossier, g.zones)}) : ${lower(precoGroupe(g) || 'solutions à étudier')}`),
       })),
     });
   }
@@ -160,7 +201,10 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
       titre: 'Avant de lancer les travaux',
       style: 'avant',
       paragraphes: ['Certaines causes ne peuvent pas être confirmées par une simple observation. Les vérifications suivantes coûtent peu au regard des travaux et évitent de mauvaises décisions :'],
-      puces: inv.map((d) => `${d.type} (${where(d)}) : ${lower(firstSentence(d.investigations))}`),
+      puces: grouperParType(inv).map((g) => {
+        const t = [...new Set(g.items.map((d) => firstSentence(d.investigations)).filter(Boolean))];
+        return `${g.type} (${libelleZones(dossier, g.zones)}) : ${lower(t.length > 1 ? (t[0] ?? '').replace(/\.$/, '') : t[0] ?? '')}${t.length > 1 ? ` (et ${nb(t.length - 1, true)} autre${t.length > 2 ? 's' : ''} vérification${t.length > 2 ? 's' : ''}, voir les fiches)` : ''}`;
+      }),
     });
   }
 
@@ -201,7 +245,8 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
   });
 
   /* 9. Entretien */
-  const surveiller = byP('P3');
+  // Seulement de l'entretien et de la surveillance : les travaux « à moyen terme » restent dans « Par où commencer »
+  const surveiller = grouperParType(list.filter((d) => SURVEILLANCE.test(firstSentence(precoOf(d)).trim())));
   const temoins = list.some((d) => /témoin|saugnac/i.test(d.investigations + d.preconisation));
   blocks.push({
     style: 'entretien',
@@ -212,7 +257,7 @@ export function buildSynthesis(dossier: Dossier, opts: { budget?: boolean; etape
       'vérifier la couverture et les solins à la sortie de l’hiver.',
       'aérer régulièrement les caves et les pièces humides.',
       ...(temoins ? ['relever les témoins posés sur les fissures tous les trois mois et noter leur évolution.'] : []),
-      ...surveiller.map((d) => `${d.type} (${where(d)}) : ${lower(firstSentence(precoOf(d)) || 'à surveiller.')}`),
+      ...surveiller.map((g) => `${lower(g.type)} (${libelleZones(dossier, g.zones)}) : ${lower(precoGroupe(g) || 'surveiller son évolution et signaler tout changement.')}`),
     ],
   });
 

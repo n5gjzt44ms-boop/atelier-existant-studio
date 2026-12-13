@@ -7,6 +7,7 @@ import { agendaComplet } from '@/lib/agenda';
 import { dateRenduOf, ETAPES, estParticulier, etapeOf, eur, today, totalLignes } from '@/lib/commercial';
 import { uid } from '@/lib/factory';
 import type { Dossier, Photo, Status, VersionLivrable } from '@/lib/types';
+import { dupliquerEtAmeliorer, indiceSuivant, resumeAmelioration } from '@/lib/ameliorer';
 import { useLibrary } from './LibraryProvider';
 import ReportPreview from './ReportPreview';
 import type { Affaire } from './steps';
@@ -94,6 +95,8 @@ export default function DossierAccueil({ dossier, update, etapes, goStep, setSta
             </ol>
             <p className="mt-3 text-[12px] text-charbon/55">Passer le statut à « Envoyé au client » range la version dans le classeur (Livrables envoyés) et programme les rappels : bonne réception, témoignage, accompagnement, photos des réalisations.</p>
           </div>
+
+          {affaire?.onCopie && dossier.desordres.length > 0 && <DupliquerAmeliorer dossier={dossier} onCopie={affaire.onCopie} />}
 
           {/* Suivi commercial */}
           <div className="card p-5">
@@ -268,3 +271,37 @@ export function StepEnvois({ dossier, update, onPrint, affaire }: { dossier: Dos
 }
 
 export const nouvelleVersion = (d: Dossier): VersionLivrable => ({ id: uid(), date: today(), titre: DELIVERABLES[d.type].titre, revision: `Indice ${d.version || "1"}`, snapshot: instantane(d) });
+
+/** « Dupliquer et améliorer » : copie du dossier (indice suivant) mise au goût de la nouvelle bibliothèque ; l'original ne bouge pas. */
+function DupliquerAmeliorer({ dossier, onCopie }: { dossier: Dossier; onCopie: (d: Dossier) => void }) {
+  const { lib } = useLibrary();
+  const [ouvert, setOuvert] = useState(false);
+  const r = useMemo(() => (ouvert ? resumeAmelioration(dossier, lib) : null), [ouvert, dossier, lib]);
+  return (
+    <div className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[220px] flex-1">
+          <p className="font-serif text-xl font-semibold text-foret">Dupliquer et améliorer</p>
+          <p className="text-[13px] text-charbon/60">{dossier.origine ? `Copie améliorée de l’indice ${dossier.origine.version || '1'}. ` : ''}Crée une copie (indice {indiceSuivant(dossier.version)}) avec la nouvelle bibliothèque. Ce dossier-ci n’est jamais modifié.</p>
+        </div>
+        {!ouvert && <button type="button" className="btn-ghost" onClick={() => setOuvert(true)}>Dupliquer et améliorer…</button>}
+      </div>
+      {ouvert && r && (
+        <div className="mt-3 rounded-md border border-sauge/50 bg-sauge-50 p-3 text-[13.5px]">
+          <p className="mb-1 font-medium text-foret">Dans la copie :</p>
+          <ul className="list-disc space-y-0.5 pl-5 text-charbon/80">
+            <li>{r.renommes} désordre{r.renommes > 1 ? 's' : ''} {r.renommes > 1 ? 'prennent' : 'prend'} le nom unifié de la bibliothèque (l’ancien nom reste reconnu) ;</li>
+            <li>{r.corriges} fiche{r.corriges > 1 ? 's' : ''} avec des fautes récurrentes corrigées ;</li>
+            <li>{r.completes} fiche{r.completes > 1 ? 's' : ''} incomplète{r.completes > 1 ? 's' : ''} pré-remplie{r.completes > 1 ? 's' : ''} depuis la bibliothèque (marquée{r.completes > 1 ? 's' : ''} « à relire », variantes à barrer) ;</li>
+            <li>les préconisations de la nouvelle bibliothèque sont proposées (à barrer, ou à remettre d’un clic quand la fiche a déjà les siennes) ;</li>
+            <li>photos, zones, textes personnels et <b>priorités</b> sont conservés. Les incohérences sont signalées dans « Relecture avant envoi ».</li>
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" onClick={() => { onCopie(dupliquerEtAmeliorer(dossier, lib)); setOuvert(false); }}>Créer la copie améliorée</button>
+            <button type="button" className="btn-quiet" onClick={() => setOuvert(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

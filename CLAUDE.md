@@ -67,7 +67,27 @@ vide en statique) : ne pas introduire de chemins absolus (`/logo.png`, `fetch('/
   Gratadour, à considérer comme la référence de style : « Nous avons relevé… », « Nous préconisons… »,
   listes à tirets). `lib/catalogue.ts` : catégories (ouvrage / nature d'intervention), recherche avec
   synonymes, corps d'état = **métiers** uniquement, fusion des doublons.
-- Priorités : P1 « Urgent », P2 « À court terme », P3 « À moyen terme » (`lib/constants.ts`).
+- Priorités : P1 « Urgent », P2 « À court terme », P3 « À moyen terme » (`lib/constants.ts`). Elles ne
+  changent jamais toutes seules : on signale (relecture), l'utilisatrice décide.
+- Bibliothèque refondue (déc. 2026) : `lib/biblio2026d.ts` = 34 désordres larges (lot `biblio-2026-12d-refonte`),
+  anciens noms en `alias`, `nouveauNom()` ; `lib/refonte.ts` (`refondre`) les installe une fois : textes
+  personnalisés gardés comme variantes, anciennes préconisations livrées gardées au catalogue mais plus
+  proposées d'office. Une ligne de texte type = une variante à barrer ; « (a / b / c) » = choix en étiquettes.
+- Fiche « à barrer » : `lib/barrer.ts` (`proposer`, `barrer`, `remettre`, champs `propositions`, `barres`,
+  `solutionsBarrees` du désordre ; reportés sur les fiches jumelles par `synchroniserJumelles`),
+  `lib/choix.ts`, `components/Variantes.tsx`. `lib/trous.ts` ne retire plus les listes de choix.
+- Rapport court : `lib/narrative.ts` regroupe par type (`grouperParType`, `libelleZones`) ; famille « Métal »
+  pour la corrosion ; fiches à la suite (`FichesFlux` dans `ReportPreview.tsx`) ; liste unique des désordres
+  (`dossier.rapport.listeDesordres`, réglage dans l'étape Synthèse) ; parties vides masquées.
+  `lib/pagesApercu.ts` coupe les paragraphes entre deux lignes et garde une marge de 5 mm pour les blocs
+  d'une fiche : vérifié identique au PDF (paged.js) sur trois dossiers.
+- Relecture avant envoi : `lib/relecture.ts`, `components/Relecture.tsx` (dernière étape de rédaction),
+  orthographe de tout le dossier `verifierTout` (`lib/orthographe.ts`, textes identiques vérifiés une fois,
+  file d'attente pour la limite gratuite de LanguageTool).
+- « Dupliquer et améliorer » (accueil du dossier) : `lib/ameliorer.ts`, copie à l'indice suivant avec
+  `origine`, devis et factures laissés sur l'original. Fautes récurrentes : `lib/fautes.ts` (bouton de la
+  bibliothèque, copie de l'ancienne bibliothèque gardée, annulable). « Exporter ma bibliothèque seule » :
+  JSON `atelier-existant-bibliotheque`, sans contacts, agenda ni dossiers.
 - Pour ajouter du contenu à la bibliothèque des utilisateurs existants : créer un nouveau lot
   (identifiant unique) dans `LOTS_ENRICHISSEMENT` ; ne pas modifier les entrées déjà livrées.
 
@@ -118,7 +138,16 @@ action sur un autre dépôt, sur les réglages GitHub ou sur Supabase.
   existantes. « Ajouter à ma bibliothèque » affiche toujours un message (ajouté, ou pourquoi pas).
   Bouton « Vérifier l’orthographe » (LanguageTool) plus visible.
 
+- 13/12/2026 (session Claude de Lorine) : mise à jour validée (ancien `PLAN-MISE-A-JOUR.md`), en une
+  publication : rapport plus court (67 → 46 pages sur le dossier de caves), fiche à barrer, relecture avant
+  envoi, bibliothèque refondue en 34 désordres, « Dupliquer et améliorer ».
+
 ## À prévoir
+
+- Les deux annexes photo (reportage complet + index des photos des désordres) répètent les photos des
+  fiches : environ 9 pages sur 46. En retirer une permettrait d'approcher les 32 pages visées (à décider
+  par Lorine).
+- Anciennes préconisations livrées (118) : gardées au catalogue, non relues une à une.
 
 - Next.js 14.2.15 est signalé vulnérable par npm ; le site publié est statique (aucun serveur), donc
   peu exposé, mais une mise à jour vers une version corrigée de Next 14 est à faire puis à vérifier.

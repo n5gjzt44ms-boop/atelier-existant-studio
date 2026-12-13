@@ -257,7 +257,7 @@ export default function PhotosClassement({ dossier, update, onAssistant }: { dos
     const t = lib.desordres.find((x) => x.type === type);
     let f: Desordre = newDesordre(d.desordres, zone, t?.priorite ?? 'P2');
     f = { ...f, photoEnsemble: photos[0] ?? null, photoDetail: photos[1] ?? null, autresPhotos: photos.slice(2) };
-    if (t) f = withPrix(applyTemplate(f, t), lib.prix.find((x) => x.id === t.prixId));
+    if (t) f = withPrix(applyTemplate(f, t, { precos: lib.preconisations, mode: dossier.type }), lib.prix.find((x) => x.id === t.prixId));
     else if (type.trim()) { const n = addDesordreType(type, { priorite: 'P2' }); f = { ...f, type: n.type, famille: n.famille }; }
     else f = { ...f, type: 'À qualifier', aRelire: true };
     if (t) noteUse('desordre', t.type);

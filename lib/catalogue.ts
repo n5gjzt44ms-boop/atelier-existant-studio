@@ -5,6 +5,7 @@
  */
 import type { DesordreTemplate } from './templates';
 import type { PreconisationType } from './preconisations';
+import { ajouterVariantes } from './refonte';
 
 /* ───────────── Recherche ───────────── */
 export const sansAccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ');
@@ -180,7 +181,10 @@ export function fusionnerDesordres<L extends { desordres: DesordreTemplate[]; pr
   const fusion: DesordreTemplate = {
     ...g, lots, lot: lots[0] ?? g.lot,
     alias: Array.from(new Set([...(g.alias ?? []), a.type, ...(a.alias ?? [])])),
-    investigations: g.investigations.trim() && g.investigations.trim() !== '—' ? g.investigations : a.investigations,
+    // Les textes des deux désordres sont gardés : ceux de l'autre deviennent des variantes à barrer dans les fiches
+    constat: ajouterVariantes(g.constat, a.constat),
+    analyse: ajouterVariantes(g.analyse, a.analyse),
+    investigations: ajouterVariantes(g.investigations.trim() === '—' ? '' : g.investigations, a.investigations),
     prixId: g.prixId ?? a.prixId,
   };
   return {
