@@ -54,11 +54,16 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
   const zoneFiche = zones.find((z) => z.code === d.zoneCode);
   const modele = modeleDe(lib, d.type);
   const [appris, setAppris] = useState<string | null>(null);
-  const enrichir = (f: Desordre) => {
-    if (!f.type.trim() || f.type === 'À qualifier' || !f.constat.trim()) return false;
+  /** Enregistre la fiche comme désordre type. Affiche toujours un message : ajouté, ou pourquoi pas. */
+  const enrichir = (f: Desordre, silencieux = false) => {
+    const dire = (m: string) => { setAppris(m); setTimeout(() => setAppris(null), 8000); };
+    if (!f.type.trim() || f.type === 'À qualifier') { if (!silencieux) dire('⚠ Donnez d’abord un nom au désordre (champ « Désordre type ») pour pouvoir l’ajouter à votre bibliothèque.'); return false; }
+    // Une fiche sans constat ne doit pas effacer les textes d'un désordre type déjà présent
+    if (!f.constat.trim() && modele?.exact) { if (!silencieux) dire('⚠ Le constat est vide : rédigez-le avant de mettre à jour le désordre type de votre bibliothèque.'); return false; }
     apprendre([ficheVersModele(f, zoneFiche, modele?.exact ? modele.t : undefined)]);
-    setAppris(modele?.exact ? `Le désordre type « ${modele.t.type} » de votre bibliothèque reprend maintenant cette fiche.` : `« ${f.type} » est ajouté à votre bibliothèque.`);
-    setTimeout(() => setAppris(null), 5000);
+    dire(modele?.exact
+      ? `✓ Le désordre type « ${modele.t.type} » de votre bibliothèque reprend maintenant cette fiche.`
+      : `✓ « ${f.type} » est ajouté à votre bibliothèque${f.constat.trim() ? '' : ' (sans texte : il sera complété quand vous rédigerez le constat puis cliquerez sur « Marquer comme relu »)'}.`);
     return true;
   };
   const [voirSugg, setVoirSugg] = useState(false);
@@ -177,11 +182,11 @@ export default function FicheDesordreEditor({ desordre: d, zones, onChange, onDe
               {blanks > 0 && <> Il reste <b>{blanks} « … »</b> à compléter.</>}
             </p>
             <button type="button" className="btn-ghost min-h-[36px] text-[13px]" title="La fiche relue enrichit aussi votre bibliothèque (désordre type du même nom)"
-              onClick={() => { const f = { ...d, aRelire: false }; onChange(f); if (ficheApprenable(f)) enrichir(f); }}>Marquer comme relu</button>
+              onClick={() => { const f = { ...d, aRelire: false }; onChange(f); if (ficheApprenable(f)) enrichir(f, true); }}>Marquer comme relu</button>
           </div>
         )}
 
-        {appris && <p className="rounded-md bg-sauge-50 px-3 py-2 text-[13px] text-foret">✓ {appris}</p>}
+        {appris && <p role="status" className={`rounded-md px-3 py-2 text-[13px] ${appris.startsWith('⚠') ? 'bg-terre-50 text-terre' : 'bg-sauge-50 text-foret'}`}>{appris}</p>}
         {sugg.length > 0 && (
           <div className="rounded-md border border-pierre-100 bg-ivoire/60">
             <button type="button" className="flex w-full items-center justify-between px-4 py-2 text-left text-[13px] text-foret" onClick={() => setVoirSugg(!voirSugg)} aria-expanded={voirSugg}>

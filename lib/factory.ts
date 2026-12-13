@@ -221,6 +221,7 @@ export function sampleDossier(): Dossier {
 
 /* ───────────── Modèles de désordres ───────────── */
 import type { DesordreTemplate } from './templates';
+import { retirerTrous } from './trous';
 
 /** Pré-remplit une fiche à partir d'un désordre type (texte marqué « à relire »). */
 /** Corps d'état d'une fiche, d'une préconisation ou d'un modèle (liste « lots », ou à défaut le « lot » unique). */
@@ -241,10 +242,11 @@ export function applyTemplate(d: Desordre, t: DesordreTemplate): Desordre {
     phase: DEFAULT_PHASE[t.priorite],
     lot: t.lot,
     lots: lotsDe(t),
-    constat: t.constat,
-    analyse: t.analyse,
-    investigations: t.investigations,
-    preconisation: t.preconisation,
+    // Les passages « … » non complétés du texte type sont retirés : phrases complètes d'emblée
+    constat: retirerTrous(t.constat),
+    analyse: retirerTrous(t.analyse),
+    investigations: retirerTrous(t.investigations),
+    preconisation: retirerTrous(t.preconisation),
     aVerifier: t.analyse.includes('Hypothèse à vérifier'),
     confiance: 'moyen',
     chiffrage: { ...d.chiffrage, unite: t.unite },

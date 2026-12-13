@@ -47,10 +47,10 @@ export function TextArea({ value, onChange, rows = 3, ...rest }: Omit<React.Text
   }
   return (
     <div className="relative">
-      <textarea ref={ref} rows={rows} value={value} spellCheck lang="fr" onChange={(e) => { onChange(e.target.value); if (corr) setCorr(null); }} {...rest} className={`field resize-none leading-relaxed ${rest.className ?? ''}`} />
+      <textarea ref={ref} rows={rows} value={value} spellCheck lang="fr" onChange={(e) => { onChange(e.target.value); if (corr) setCorr(null); }} {...rest} className={`field resize-none leading-relaxed ${editable && value.trim().length > 12 ? 'pb-8' : ''} ${rest.className ?? ''}`} />
       {editable && value.trim().length > 12 && (
         <button type="button" onClick={verifier} disabled={etat.busy} title="Vérifier l’orthographe et la grammaire"
-          className="absolute bottom-1.5 right-2 rounded bg-white/90 px-1.5 text-[11px] text-sauge hover:text-foret">{etat.busy ? '…' : 'Orthographe ✓'}</button>
+          className="absolute bottom-1.5 right-2 rounded border border-sauge/60 bg-white px-2 py-0.5 text-[12px] font-medium text-foret shadow-sm hover:bg-sauge hover:text-white">{etat.busy ? 'Vérification…' : 'Vérifier l’orthographe'}</button>
       )}
       {etat.err && <p className="mt-1 text-[12px] text-terre">{etat.err}</p>}
       {corr && (

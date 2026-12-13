@@ -112,6 +112,11 @@ action sur un autre dépôt, sur les réglages GitHub ou sur Supabase.
   à récupérer avec `outils/sauvegarde-ancien-site.js` puis « Importer » (`GUIDE-GITHUB.md`,
   parties 1 et 2). L'accès Netlify n'aide pas : les dossiers sont dans le navigateur, pas sur Netlify.
   Dépôt public : n'y écrire aucun nom de client ni donnée personnelle.
+- 13/12/2026 : `lib/trous.ts` (`retirerTrous`) : les passages « … » non complétés des textes types
+  (mesures, listes de choix « (a / b) », « Libellé : … ») sont retirés quand un texte type remplit une
+  fiche (`applyTemplate`, `completerFiche`) ; suggestion « trous » avec « Appliquer » pour les fiches
+  existantes. « Ajouter à ma bibliothèque » affiche toujours un message (ajouté, ou pourquoi pas).
+  Bouton « Vérifier l’orthographe » (LanguageTool) plus visible.
 
 ## À prévoir
 

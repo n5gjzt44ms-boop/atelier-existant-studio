@@ -9,6 +9,7 @@ import type { PreconisationType } from './preconisations';
 import { estAncienLot, metiersDe, ressemblance, sansAccent } from './catalogue';
 import { DEFAULT_PHASE, PRIORITY } from './constants';
 import { lotsDe } from './factory';
+import { retirerTrous } from './trous';
 
 /* ───────────── Numérotation ───────────── */
 /** Ordre de lecture : P3 (à moyen terme) d'abord, P1 (urgent) en dernier, pour ne pas inquiéter d'emblée. */
@@ -69,7 +70,8 @@ export function completerFiche(d: Desordre, lib: { desordres: DesordreTemplate[]
   const champs: string[] = [];
   let f: Desordre = { ...d };
   const prendre = (k: 'constat' | 'analyse' | 'investigations' | 'preconisation', v: string, nom: string) => {
-    if (vide(f[k]) && !vide(v)) { f = { ...f, [k]: k === 'analyse' ? sansMentionVerif(v) : v }; champs.push(nom); }
+    const w = retirerTrous(v);
+    if (vide(f[k]) && !vide(w)) { f = { ...f, [k]: k === 'analyse' ? sansMentionVerif(w) : w }; champs.push(nom); }
   };
   prendre('constat', t.constat, 'constat');
   if (mode !== 'avis') {
@@ -114,7 +116,7 @@ export function suggestions(d: Desordre, lib: { desordres: DesordreTemplate[]; p
     const c = completerFiche({ ...d, type: t.type }, lib, mode);
     if (c.champs.length) s.push({ id: 'completer', texte: `Compléter les champs vides avec le désordre type : ${c.champs.join(', ')}.`, appliquer: (x) => completerFiche(x, lib, mode).fiche });
     if (!vide(d.constat) && d.constat.trim().length < 60 && t.constat.trim().length > d.constat.trim().length + 40)
-      s.push({ id: 'constat-court', texte: 'Constat très court : ajouter le texte type à la suite pour le détailler.', appliquer: (x) => ({ ...x, constat: `${x.constat.trim()}\n${t.constat}`, aRelire: true }) });
+      s.push({ id: 'constat-court', texte: 'Constat très court : ajouter le texte type à la suite pour le détailler.', appliquer: (x) => ({ ...x, constat: `${x.constat.trim()}\n${retirerTrous(t.constat)}`, aRelire: true }) });
     if (d.priorite !== t.priorite && RANG_URGENCE[t.priorite] > RANG_URGENCE[d.priorite])
       s.push({ id: 'priorite', texte: `Votre bibliothèque classe ce désordre « ${PRIORITY[t.priorite].label} » ; il est ici « ${PRIORITY[d.priorite].label} ». À confirmer selon la gravité observée.`, appliquer: (x) => ({ ...x, priorite: t.priorite, phase: DEFAULT_PHASE[t.priorite] }) });
     if (mode !== 'avis' && mode !== 'diagnostic') {
@@ -126,7 +128,11 @@ export function suggestions(d: Desordre, lib: { desordres: DesordreTemplate[]; p
     }
   }
   const trous = (d.constat + d.analyse + d.investigations + d.preconisation).split('…').length - 1;
-  if (trous) s.push({ id: 'trous', texte: `Il reste ${trous} « … » à compléter (mesures, orientation, étendue).` });
+  if (trous) s.push({
+    id: 'trous',
+    texte: `Il reste ${trous} « … » à compléter (mesures, orientation, étendue). « Appliquer » retire les passages non complétés.`,
+    appliquer: (x) => ({ ...x, constat: retirerTrous(x.constat), analyse: retirerTrous(x.analyse), investigations: retirerTrous(x.investigations), preconisation: retirerTrous(x.preconisation), solutions: x.solutions?.map((o) => ({ ...o, texte: retirerTrous(o.texte) })) }),
+  });
   if (lotsDe(d).some(estAncienLot)) s.push({ id: 'metiers', texte: `Corps d’état à remplacer par des métiers : ${lotsDe(d).filter(estAncienLot).join(', ')}.`, appliquer: (x) => metiersDe(x, `${x.type} ${x.preconisation}`) });
   else if (!lotsDe(d).length && mode !== 'avis') s.push({ id: 'lots', texte: 'Aucun corps d’état : indiquez le ou les métiers qui interviendront.' });
   if (/\bciment|cimentaire|b[ée]ton\b/i.test(`${d.constat} ${d.analyse}`) && !d.aVerifier && mode !== 'avis')
